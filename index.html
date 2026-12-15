@@ -9,6 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script> tailwind.config = { darkMode: 'class' } </script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- SheetJS (Excel Export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
@@ -134,6 +136,19 @@
         </div>
     </div>
 
+    <!-- ONAY MODALI (SİLME İŞLEMLERİ İÇİN) -->
+    <div id="onayModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm hidden flex items-center justify-center z-[60] p-4" onclick="onayModalKapat()">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl w-full max-w-sm shadow-2xl space-y-4 text-center" onclick="event.stopPropagation()">
+            <div class="w-12 h-12 bg-rose-500/10 text-rose-600 dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto text-2xl">⚠️</div>
+            <h3 id="onayModalBaslik" class="text-base font-bold text-slate-900 dark:text-white">Emin misiniz?</h3>
+            <p id="onayModalMesaj" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+            <div class="flex justify-center gap-2 pt-2">
+                <button type="button" onclick="onayModalKapat()" class="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer">Vazgeç</button>
+                <button type="button" id="onayModalEvetBtn" onclick="onayModalIslemiCalistir()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-all shadow-sm cursor-pointer">Evet, Sil</button>
+            </div>
+        </div>
+    </div>
+
     <!-- AYARLAR MODALI -->
     <div id="ayarlarModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl w-full max-w-md shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
@@ -146,6 +161,21 @@
             <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
                 <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Görünüm Modu</span>
                 <button type="button" onclick="temaDegistir()" id="temaBtn" class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs px-3 py-1.5 rounded-xl font-semibold transition-colors cursor-pointer">🌙 Karanlık Mod</button>
+            </div>
+
+            <!-- Veri Dışa Aktarma (Excel) -->
+            <div class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Rapor & Yedekleme</h4>
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center">
+                        <label for="excelAySecici" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Ay Seçimi (Boş = Tüm Aylar)</label>
+                        <button type="button" onclick="excelAyTemizle()" class="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer">Tüm Aylar</button>
+                    </div>
+                    <input type="month" id="excelAySecici" class="border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl w-full text-xs outline-none focus:border-emerald-500" />
+                </div>
+                <button type="button" onclick="kayitlariExcelIndir()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white p-3 rounded-2xl text-xs font-semibold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer">
+                    📊 Kayıtları Excel Dosyası Yap ve İndir
+                </button>
             </div>
 
             <!-- Admin Bilgileri -->
@@ -195,6 +225,17 @@
                 </div>
 
                 <div id="kayitliMisafirlerListesi" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Toplu Veri Temizleme (Sadece Admin) -->
+            <div id="topluTemizleBolumu" class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 hidden">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-rose-400">Veri Temizleme</h4>
+                <button type="button" onclick="onayModalAc('isKayitlari')" class="w-full bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 p-3 rounded-2xl text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    🧹 İş Kayıtlarının Tamamını Temizle
+                </button>
+                <button type="button" onclick="onayModalAc('mahallerVeKayitlar')" class="w-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 p-3 rounded-2xl text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    🗑️ Mahallerin Tamamını Temizle
+                </button>
             </div>
 
             <!-- Oturumu Kapat -->
@@ -363,6 +404,7 @@
         let kullaniciRolu = null;
         let aktifTarihFiltresi = '';
         let wpSeciliTarihler = [];
+        let aktifOnayTuru = null;
 
         function getIsBasligi(isKaydi) {
             if (!isKaydi || typeof isKaydi.is_basligi !== 'string') return '';
@@ -376,6 +418,757 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+        }
+
+        // ONAY MODALI FONKSİYONLARI
+        function onayModalAc(tur) {
+            if (kullaniciRolu !== 'Admin') {
+                alert("Bu işlem için Admin yetkisi gereklidir.");
+                return;
+            }
+            aktifOnayTuru = tur;
+            const baslikEl = document.getElementById('onayModalBaslik');
+            const mesajEl = document.getElementById('onayModalMesaj');
+            const evetBtn = document.getElementById('onayModalEvetBtn');
+
+            evetBtn.disabled = false;
+            evetBtn.textContent = 'Evet, Sil';
+
+            if (tur === 'isKayitlari') {
+                baslikEl.textContent = 'İş Kayıtları Silinecek';
+                mesajEl.textContent = 'Tüm iş kayıtları kalıcı olarak silinecek, ancak mahaller korunacak. Devam etmek istediğinize emin misiniz?';
+            } else if (tur === 'mahallerVeKayitlar') {
+                baslikEl.textContent = 'Mahaller ve Kayıtlar Silinecek';
+                mesajEl.textContent = 'Tüm mahaller ve içlerindeki iş kayıtlarının tamamı kalıcı olarak silinecek. Devam etmek istediğinize emin misiniz?';
+            }
+
+            document.getElementById('onayModal').classList.remove('hidden');
+        }
+
+        function onayModalKapat() {
+            aktifOnayTuru = null;
+            document.getElementById('onayModal').classList.add('hidden');
+        }
+
+        async function onayModalIslemiCalistir() {
+            if (!_supabase || !aktifOnayTuru) return;
+            const evetBtn = document.getElementById('onayModalEvetBtn');
+            evetBtn.disabled = true;
+            evetBtn.textContent = 'Siliniyor...';
+
+            try {
+                if (aktifOnayTuru === 'isKayitlari') {
+                    const { error } = await _supabase.from('is_kayitlari').delete().not('id', 'is', null);
+                    if (error) {
+                        alert("İş kayıtları silinirken hata oluştu: " + error.message);
+                        evetBtn.disabled = false;
+                        evetBtn.textContent = 'Evet, Sil';
+                        return;
+                    }
+                    isKayitlari = [];
+                    wpSeciliTarihler = [];
+                } else if (aktifOnayTuru === 'mahallerVeKayitlar') {
+                    const { error: isErr } = await _supabase.from('is_kayitlari').delete().not('id', 'is', null);
+                    if (isErr) {
+                        alert("İş kayıtları silinirken hata oluştu: " + isErr.message);
+                        evetBtn.disabled = false;
+                        evetBtn.textContent = 'Evet, Sil';
+                        return;
+                    }
+                    const { error: mahalErr } = await _supabase.from('mahaller').delete().not('id', 'is', null);
+                    if (mahalErr) {
+                        alert("Mahaller silinirken hata oluştu: " + mahalErr.message);
+                        evetBtn.disabled = false;
+                        evetBtn.textContent = 'Evet, Sil';
+                        return;
+                    }
+                    isKayitlari = [];
+                    mahaller = [];
+                    wpSeciliTarihler = [];
+                    seciliMahalAdi = null;
+                    document.getElementById('sagPanelIcerik').innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-600 gap-2">
+                            <p class="text-sm">İşlem yapmak için sol panelden bir mahal seçin.</p>
+                        </div>`;
+                }
+
+                onayModalKapat();
+                ayarlarModalKapat();
+                await verileriGetir();
+            } catch (err) {
+                alert("Beklenmeyen hata: " + err.message);
+                evetBtn.disabled = false;
+                evetBtn.textContent = 'Evet, Sil';
+            }
+        }
+
+        // EXCEL EXPORT FONKSİYONU (GEÇMİŞ + YENİ TÜM GÖRSELLER İÇİN LİNK + AY FİLTRESİ)
+        function excelAyTemizle() {
+            const ayInput = document.getElementById('excelAySecici');
+            if (ayInput) ayInput.value = '';
+        }
+
+        function gorselAlanlariniCoz(resimUrlHam) {
+            if (!resimUrlHam) return [];
+            try {
+                const parsed = JSON.parse(resimUrlHam);
+                if (Array.isArray(parsed)) return parsed.filter(Boolean);
+                return [String(parsed)];
+            } catch (e) {
+                return [String(resimUrlHam)];
+            }
+        }
+
+        function gorselGaleriHtmlOlustur(kayitlarListesi, baslikEtiketi) {
+            const gorselliKayitlar = [];
+            const tarihSet = new Set();
+            const mahalSet = new Set();
+            let toplamGorselSayisi = 0;
+
+            kayitlarListesi.forEach((kayit, idx) => {
+                const gorseller = gorselAlanlariniCoz(kayit.resim_url);
+                if (gorseller.length === 0) return;
+                const tarih = String(kayit.tarih || 'Tarihsiz').trim();
+                const mahal = getMahalAdiFromIs(kayit);
+                tarihSet.add(tarih);
+                mahalSet.add(mahal);
+                toplamGorselSayisi += gorseller.length;
+
+                gorselliKayitlar.push({
+                    anchorId: `kayit-${kayit.id || (idx + 1)}`,
+                    tarih,
+                    mahal,
+                    personel: kayit.yapan_kisi || 'Belirtilmemiş',
+                    baslik: getIsBasligi(kayit),
+                    aciklama: kayit.yapilan_is || '',
+                    gorseller
+                });
+            });
+
+            const siraliTarihler = Array.from(tarihSet).sort((a, b) => new Date(b) - new Date(a));
+            const siraliMahaller = Array.from(mahalSet).sort((a, b) => a.localeCompare(b, 'tr'));
+
+            const tarihOptionsHtml = siraliTarihler.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+            const mahalOptionsHtml = siraliMahaller.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+
+            // Tarih bazlı gruplama (Akordiyon bölümler)
+            const tarihGruplariHtml = siraliTarihler.map((tarih, gIdx) => {
+                const gunKayitlari = gorselliKayitlar.filter(k => k.tarih === tarih);
+                const gunGorselAdet = gunKayitlari.reduce((acc, item) => acc + item.gorseller.length, 0);
+
+                const kartlarHtml = gunKayitlari.map(k => {
+                    const thumbsHtml = k.gorseller.map((u, i) => `
+                        <button type="button" class="thumb-btn" data-src="${escapeHtml(u)}" data-title="${escapeHtml(k.mahal)} · ${escapeHtml(k.tarih)}" data-sub="${escapeHtml(k.baslik || k.aciklama)}" onclick="openLightbox(this)">
+                            <img src="${u}" alt="Görsel ${i + 1}" loading="lazy" />
+                            <span class="thumb-badge">#${i + 1}</span>
+                        </button>
+                    `).join('');
+
+                    return `
+                        <article id="${k.anchorId}" class="record-card" data-tarih="${escapeHtml(k.tarih)}" data-mahal="${escapeHtml(k.mahal)}" data-search="${escapeHtml((k.tarih + ' ' + k.mahal + ' ' + k.personel + ' ' + k.baslik + ' ' + k.aciklama).toLowerCase())}">
+                            <div class="card-top">
+                                <span class="mahal-pill">📍 ${escapeHtml(k.mahal)}</span>
+                                <span class="meta-pill">👤 ${escapeHtml(k.personel)}</span>
+                            </div>
+                            ${k.baslik ? `<h4 class="card-title">${escapeHtml(k.baslik)}</h4>` : ''}
+                            <p class="card-desc">${escapeHtml(k.aciklama)}</p>
+                            <div class="thumb-grid">${thumbsHtml}</div>
+                        </article>
+                    `;
+                }).join('');
+
+                return `
+                    <section class="date-group ${gIdx === 0 ? 'open' : ''}" data-group-tarih="${escapeHtml(tarih)}">
+                        <button type="button" class="date-header" onclick="toggleDateGroup(this)">
+                            <div class="date-header-left">
+                                <span class="chevron">▸</span>
+                                <span class="date-badge">📅 ${escapeHtml(tarih)}</span>
+                                <span class="group-stats">${gunKayitlari.length} iş kaydı · ${gunGorselAdet} görsel</span>
+                            </div>
+                            <span class="toggle-hint">Aç / Kapat</span>
+                        </button>
+                        <div class="date-body">
+                            <div class="cards-grid">${kartlarHtml}</div>
+                        </div>
+                    </section>
+                `;
+            }).join('');
+
+            return `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemi Mahal & İş Takip — Görsel Raporu (${escapeHtml(baslikEtiketi)})</title>
+<style>
+    :root {
+        --bg: #f1f5f9;
+        --surface: #ffffff;
+        --surface-alt: #f8fafc;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --primary: #1d4ed8;
+        --primary-soft: #eff6ff;
+        --accent: #059669;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+    }
+    .topbar {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+        color: #fff;
+        padding: 24px 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .container {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 16px;
+    }
+    .header-flex {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+    }
+    .brand h1 {
+        margin: 0 0 4px 0;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+    .brand p {
+        margin: 0;
+        font-size: 13px;
+        color: #cbd5e1;
+    }
+    .stats-row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .stat-box {
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.16);
+        border-radius: 12px;
+        padding: 8px 14px;
+        text-align: center;
+        min-width: 88px;
+    }
+    .stat-num {
+        display: block;
+        font-size: 17px;
+        font-weight: 700;
+        color: #fff;
+    }
+    .stat-lbl {
+        font-size: 11px;
+        color: #cbd5e1;
+    }
+    .toolbar {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px;
+        margin: -18px auto 20px auto;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        display: grid;
+        grid-template-columns: 1.5fr 1fr 1fr auto;
+        gap: 10px;
+        align-items: center;
+    }
+    @media (max-width: 820px) {
+        .toolbar { grid-template-columns: 1fr; }
+    }
+    .input, .select {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 13px;
+        background: var(--surface-alt);
+        color: var(--text);
+        outline: none;
+    }
+    .input:focus, .select:focus {
+        border-color: var(--primary);
+        background: #fff;
+    }
+    .toolbar-actions {
+        display: flex;
+        gap: 6px;
+    }
+    .btn {
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+        color: var(--text);
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .btn:hover { background: #e2e8f0; }
+    .date-group {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        margin-bottom: 14px;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .date-header {
+        width: 100%;
+        background: var(--surface);
+        border: none;
+        padding: 14px 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        text-align: left;
+        transition: background 0.15s;
+    }
+    .date-header:hover { background: var(--surface-alt); }
+    .date-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .chevron {
+        font-size: 14px;
+        color: var(--muted);
+        transition: transform 0.2s;
+        display: inline-block;
+    }
+    .date-group.open .chevron { transform: rotate(90deg); color: var(--primary); }
+    .date-badge {
+        background: var(--primary-soft);
+        color: var(--primary);
+        border: 1px solid #bfdbfe;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .group-stats {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 500;
+    }
+    .toggle-hint {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+    }
+    .date-body {
+        display: none;
+        padding: 16px 18px 18px 18px;
+        border-top: 1px solid var(--border);
+        background: var(--surface-alt);
+    }
+    .date-group.open .date-body { display: block; }
+    .cards-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+        gap: 14px;
+    }
+    .record-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    .record-card.highlight {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+    .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .mahal-pill {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--primary);
+        background: var(--primary-soft);
+        padding: 3px 9px;
+        border-radius: 8px;
+    }
+    .meta-pill {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 500;
+    }
+    .card-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+    }
+    .card-desc {
+        margin: 0;
+        font-size: 13px;
+        color: #334155;
+    }
+    .thumb-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 8px;
+        margin-top: 4px;
+    }
+    .thumb-btn {
+        position: relative;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #e2e8f0;
+        aspect-ratio: 1 / 1;
+        cursor: pointer;
+    }
+    .thumb-btn img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.2s;
+    }
+    .thumb-btn:hover img { transform: scale(1.05); }
+    .thumb-badge {
+        position: absolute;
+        bottom: 4px;
+        right: 4px;
+        background: rgba(15,23,42,0.75);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 6px;
+    }
+    /* Tam Ekran Lightbox */
+    .lightbox {
+        position: fixed;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.92);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        padding: 20px;
+    }
+    .lightbox.active { display: flex; }
+    .lightbox-top {
+        width: 100%;
+        max-width: 1040px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: #fff;
+        margin-bottom: 12px;
+        gap: 12px;
+    }
+    .lightbox-info h3 { margin: 0; font-size: 15px; }
+    .lightbox-info p { margin: 2px 0 0 0; font-size: 12px; color: #94a3b8; }
+    .lightbox-close {
+        background: #1e293b;
+        color: #fff;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .lightbox img {
+        max-width: 95vw;
+        max-height: 82vh;
+        border-radius: 12px;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        object-fit: contain;
+        background: #0f172a;
+    }
+    .empty-state {
+        text-align: center;
+        padding: 40px 16px;
+        color: var(--muted);
+        font-size: 14px;
+        display: none;
+    }
+</style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="container header-flex">
+            <div class="brand">
+                <h1>🚢 Gemi Mahal & İş Takip — Görsel Arşivi</h1>
+                <p>Dönem: <strong>${escapeHtml(baslikEtiketi)}</strong> · Excel bağlantılarından doğrudan ilgili kayda ulaşabilirsiniz.</p>
+            </div>
+            <div class="stats-row">
+                <div class="stat-box"><span class="stat-num">${siraliTarihler.length}</span><span class="stat-lbl">Gün</span></div>
+                <div class="stat-box"><span class="stat-num">${gorselliKayitlar.length}</span><span class="stat-lbl">İş Kaydı</span></div>
+                <div class="stat-box"><span class="stat-num">${toplamGorselSayisi}</span><span class="stat-lbl">Görsel</span></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="toolbar">
+            <input type="text" id="searchInput" class="input" placeholder="🔍 Mahal, personel, başlık veya açıklama ara..." oninput="filterGallery()" />
+            <select id="dateFilter" class="select" onchange="filterGallery()">
+                <option value="">📅 Tüm Tarihler (${siraliTarihler.length})</option>
+                ${tarihOptionsHtml}
+            </select>
+            <select id="mahalFilter" class="select" onchange="filterGallery()">
+                <option value="">📍 Tüm Mahaller (${siraliMahaller.length})</option>
+                ${mahalOptionsHtml}
+            </select>
+            <div class="toolbar-actions">
+                <button type="button" class="btn" onclick="toggleAllGroups(true)">Tümünü Aç</button>
+                <button type="button" class="btn" onclick="toggleAllGroups(false)">Tümünü Kapat</button>
+            </div>
+        </div>
+
+        <div id="groupsContainer">${tarihGruplariHtml}</div>
+        <div id="emptyState" class="empty-state">Seçilen filtrelere uygun görselli iş kaydı bulunamadı.</div>
+    </main>
+
+    <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+        <div class="lightbox-top" onclick="event.stopPropagation()">
+            <div class="lightbox-info">
+                <h3 id="lbTitle"></h3>
+                <p id="lbSub"></p>
+            </div>
+            <button type="button" class="lightbox-close" onclick="closeLightbox()">✕ Kapat (ESC)</button>
+        </div>
+        <img id="lbImg" src="" alt="Büyük Görsel" onclick="event.stopPropagation()" />
+    </div>
+
+    <script>
+        function toggleDateGroup(btn) {
+            const section = btn.closest('.date-group');
+            if (section) section.classList.toggle('open');
+        }
+
+        function toggleAllGroups(openState) {
+            document.querySelectorAll('.date-group').forEach(sec => {
+                if (sec.style.display !== 'none') {
+                    sec.classList.toggle('open', openState);
+                }
+            });
+        }
+
+        function filterGallery() {
+            const q = document.getElementById('searchInput').value.toLowerCase().trim();
+            const dVal = document.getElementById('dateFilter').value;
+            const mVal = document.getElementById('mahalFilter').value;
+
+            let visibleGroups = 0;
+
+            document.querySelectorAll('.date-group').forEach(group => {
+                const groupDate = group.getAttribute('data-group-tarih');
+                if (dVal && groupDate !== dVal) {
+                    group.style.display = 'none';
+                    return;
+                }
+
+                let visibleCardsInGroup = 0;
+                group.querySelectorAll('.record-card').forEach(card => {
+                    const cardMahal = card.getAttribute('data-mahal');
+                    const searchText = card.getAttribute('data-search') || '';
+                    const matchMahal = !mVal || cardMahal === mVal;
+                    const matchQuery = !q || searchText.includes(q);
+
+                    if (matchMahal && matchQuery) {
+                        card.style.display = 'flex';
+                        visibleCardsInGroup++;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+
+                if (visibleCardsInGroup > 0) {
+                    group.style.display = 'block';
+                    if (q || dVal || mVal) group.classList.add('open');
+                    visibleGroups++;
+                } else {
+                    group.style.display = 'none';
+                }
+            });
+
+            document.getElementById('emptyState').style.display = visibleGroups === 0 ? 'block' : 'none';
+        }
+
+        function openLightbox(btn) {
+            document.getElementById('lbImg').src = btn.getAttribute('data-src');
+            document.getElementById('lbTitle').textContent = btn.getAttribute('data-title') || '';
+            document.getElementById('lbSub').textContent = btn.getAttribute('data-sub') || '';
+            document.getElementById('lightbox').classList.add('active');
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.remove('active');
+            document.getElementById('lbImg').src = '';
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeLightbox();
+        });
+
+        function focusTargetHash() {
+            if (!location.hash) return;
+            const target = document.querySelector(location.hash);
+            if (!target) return;
+            const parentGroup = target.closest('.date-group');
+            if (parentGroup) parentGroup.classList.add('open');
+            target.classList.add('highlight');
+            setTimeout(() => {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        window.addEventListener('DOMContentLoaded', focusTargetHash);
+        window.addEventListener('hashchange', focusTargetHash);
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function kayitlariExcelIndir() {
+            if (!isKayitlari || isKayitlari.length === 0) {
+                alert("Dışa aktarılacak iş kaydı bulunmuyor!");
+                return;
+            }
+
+            const ayInput = document.getElementById('excelAySecici');
+            const seciliAy = ayInput ? ayInput.value.trim() : '';
+
+            const filtrelenmisKayitlar = isKayitlari.filter(k => {
+                if (!seciliAy) return true;
+                const tarihStr = String(k.tarih || '').trim();
+                return tarihStr.startsWith(seciliAy);
+            });
+
+            if (filtrelenmisKayitlar.length === 0) {
+                alert(seciliAy ? `${seciliAy} ayına ait iş kaydı bulunmuyor!` : "Dışa aktarılacak iş kaydı bulunmuyor!");
+                return;
+            }
+
+            const sirali = [...filtrelenmisKayitlar].sort((a, b) => new Date(b.tarih || 0) - new Date(a.tarih || 0));
+
+            const bugun = new Date().toISOString().split('T')[0];
+            const ayEtiketi = seciliAy ? `_${seciliAy}` : '_Tum_Aylar';
+            const excelDosyaAdi = `Gemi_Is_Kayitlari${ayEtiketi}_${bugun}.xlsx`;
+            const galeriDosyaAdi = `Gemi_Is_Gorselleri${ayEtiketi}_${bugun}.html`;
+
+            let toplamBase64Kayit = 0;
+
+            const satirlar = sirali.map((kayit, idx) => {
+                const gorseller = gorselAlanlariniCoz(kayit.resim_url);
+                const anchorId = `kayit-${kayit.id || (idx + 1)}`;
+                const linkler = [];
+
+                gorseller.forEach((item) => {
+                    const str = String(item).trim();
+                    if (/^https?:\/\//i.test(str)) {
+                        linkler.push(str);
+                    } else if (str.startsWith('data:image')) {
+                        toplamBase64Kayit += 1;
+                        const galeriLink = `${galeriDosyaAdi}#${anchorId}`;
+                        if (!linkler.includes(galeriLink)) {
+                            linkler.push(galeriLink);
+                        }
+                    } else if (str) {
+                        linkler.push(str);
+                    }
+                });
+
+                return {
+                    'Sıra': idx + 1,
+                    'Tarih': kayit.tarih || '',
+                    'Mahal': getMahalAdiFromIs(kayit),
+                    'Personeller': kayit.yapan_kisi || '',
+                    'İş Başlığı': getIsBasligi(kayit),
+                    'Yapılan İş Açıklaması': kayit.yapilan_is || '',
+                    'Görsel Sayısı': gorseller.length,
+                    'Görsel Linki': linkler.join(' | ')
+                };
+            });
+
+            // 1) Geçmiş base64 görseller varsa, Excel'deki linklerin açacağı görsel arşivi HTML dosyasını indir
+            if (toplamBase64Kayit > 0) {
+                const galeriHtml = gorselGaleriHtmlOlustur(sirali, seciliAy || 'Tüm Aylar');
+                const htmlBlob = new Blob([galeriHtml], { type: 'text/html;charset=utf-8;' });
+                const htmlUrl = URL.createObjectURL(htmlBlob);
+                const aHtml = document.createElement('a');
+                aHtml.href = htmlUrl;
+                aHtml.download = galeriDosyaAdi;
+                document.body.appendChild(aHtml);
+                aHtml.click();
+                document.body.removeChild(aHtml);
+                setTimeout(() => URL.revokeObjectURL(htmlUrl), 5000);
+            }
+
+            // 2) Excel dosyasını oluştur ve indir
+            if (window.XLSX) {
+                const ws = XLSX.utils.json_to_sheet(satirlar);
+
+                satirlar.forEach((row, rIdx) => {
+                    const ilkLink = String(row['Görsel Linki'] || '').split(' | ')[0].trim();
+                    if (ilkLink) {
+                        const cellRef = XLSX.utils.encode_cell({ r: rIdx + 1, c: 7 });
+                        if (ws[cellRef]) {
+                            ws[cellRef].l = { Target: ilkLink, Tooltip: 'Görseli Aç' };
+                        }
+                    }
+                });
+
+                ws['!cols'] = [
+                    { wch: 6 },
+                    { wch: 14 },
+                    { wch: 24 },
+                    { wch: 28 },
+                    { wch: 32 },
+                    { wch: 50 },
+                    { wch: 14 },
+                    { wch: 48 }
+                ];
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'İş Kayıtları');
+                XLSX.writeFile(wb, excelDosyaAdi);
+            } else {
+                const basliklar = Object.keys(satirlar[0]);
+                const csvSatirlar = [
+                    basliklar.join(';'),
+                    ...satirlar.map(r => basliklar.map(b => `"${String(r[b]).replace(/"/g, '""')}"`).join(';'))
+                ];
+                const blob = new Blob(['\uFEFF' + csvSatirlar.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Gemi_Is_Kayitlari${ayEtiketi}_${bugun}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
         }
 
         function wpTarihModalAc() {
@@ -750,11 +1543,13 @@
             const adminBolum = document.getElementById('adminAyarBolumu');
             const personelBolum = document.getElementById('personelYonetimBolumu');
             const misafirBolum = document.getElementById('misafirYonetimBolumu');
+            const temizleBolum = document.getElementById('topluTemizleBolumu');
 
             if (kullaniciRolu === 'Admin') {
                 adminBolum.classList.remove('hidden');
                 personelBolum.classList.remove('hidden');
                 misafirBolum.classList.remove('hidden');
+                temizleBolum.classList.remove('hidden');
 
                 if (_supabase) {
                     const { data } = await _supabase.from('sistem_ayarlari').select('*');
@@ -771,6 +1566,7 @@
                 adminBolum.classList.add('hidden');
                 personelBolum.classList.add('hidden');
                 misafirBolum.classList.add('hidden');
+                temizleBolum.classList.add('hidden');
             }
             document.getElementById('yeniPersonelForm').classList.add('hidden');
             document.getElementById('yeniMisafirForm').classList.add('hidden');
@@ -868,8 +1664,8 @@
                     <div class="flex justify-between items-center bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
                         <span class="font-semibold">${escapeHtml(m.misafir_adi)}</span>
                         <div class="flex gap-1.5">
-                            <button type="button" onclick="misafirDuzenle('${m.misafir_adi.replace(/'/g, "\\'")}')" class="bg-amber-50 dark:bg-amber-950/50 text-amber-600 px-2.5 py-1 rounded-lg font-semibold cursor-pointer">Düzenle</button>
-                            <button type="button" onclick="misafirSil('${m.misafir_adi.replace(/'/g, "\\'")}')" class="bg-rose-50 dark:bg-rose-950/50 text-rose-600 px-2.5 py-1 rounded-lg font-semibold cursor-pointer">Sil</button>
+                            <button type="button" onclick="misafirDuzenle('${m.misafir_adi.replace(/'/g, "\'")}')" class="bg-amber-50 dark:bg-amber-950/50 text-amber-600 px-2.5 py-1 rounded-lg font-semibold cursor-pointer">Düzenle</button>
+                            <button type="button" onclick="misafirSil('${m.misafir_adi.replace(/'/g, "\'")}')" class="bg-rose-50 dark:bg-rose-950/50 text-rose-600 px-2.5 py-1 rounded-lg font-semibold cursor-pointer">Sil</button>
                         </div>
                     </div>
                 `;
@@ -971,13 +1767,13 @@
                 
                 let yonetimButonlari = isAdmin ? `
                     <div class="flex gap-1" onclick="event.stopPropagation()">
-                        <button type="button" onclick="mahalDuzenle('${mahal.mahal_adi.replace(/'/g, "\\'")}')" class="text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-600 px-2 py-0.5 rounded font-semibold cursor-pointer">Düzenle</button>
-                        <button type="button" onclick="mahalSil('${mahal.mahal_adi.replace(/'/g, "\\'")}')" class="text-[10px] bg-rose-50 dark:bg-rose-950/50 text-rose-600 px-2 py-0.5 rounded font-semibold cursor-pointer">Sil</button>
+                        <button type="button" onclick="mahalDuzenle('${mahal.mahal_adi.replace(/'/g, "\'")}')" class="text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-600 px-2 py-0.5 rounded font-semibold cursor-pointer">Düzenle</button>
+                        <button type="button" onclick="mahalSil('${mahal.mahal_adi.replace(/'/g, "\'")}')" class="text-[10px] bg-rose-50 dark:bg-rose-950/50 text-rose-600 px-2 py-0.5 rounded font-semibold cursor-pointer">Sil</button>
                     </div>` : '';
 
                 listeDiv.innerHTML += `
                     <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-xs mb-2 transition-all">
-                        <div class="p-3.5 font-medium flex justify-between items-center gap-3 cursor-pointer ${isSecili ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 border-l-4 border-blue-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}" onclick="mahalTikla('${mahal.mahal_adi.replace(/'/g, "\\'")}')">
+                        <div class="p-3.5 font-medium flex justify-between items-center gap-3 cursor-pointer ${isSecili ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 border-l-4 border-blue-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}" onclick="mahalTikla('${mahal.mahal_adi.replace(/'/g, "\'")}')">
                             <span class="font-semibold text-sm break-words">${escapeHtml(mahal.mahal_adi)}</span>
                             <div class="flex items-center gap-2 shrink-0">
                                 <span class="text-[11px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-semibold text-slate-500">${kayitSayisi} kayıt</span>
@@ -1290,8 +2086,8 @@
             if (resimInput.files && resimInput.files.length > 0) {
                 for (let file of resimInput.files) {
                     try {
-                        let base64 = await dosyayiBase64Yap(file);
-                        mevcutResimler.push(base64);
+                        const gorselLink = await gorseliKaydetVeLinkAl(file);
+                        mevcutResimler.push(gorselLink);
                     } catch(e) {}
                 }
             }
@@ -1349,6 +2145,30 @@
             });
         }
 
+        async function gorseliKaydetVeLinkAl(file) {
+            if (_supabase) {
+                try {
+                    const uzanti = (file.name && file.name.includes('.')) ? file.name.split('.').pop().toLowerCase() : 'jpg';
+                    const dosyaYolu = `kayitlar/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${uzanti}`;
+                    const { error: upErr } = await _supabase.storage
+                        .from('is-gorselleri')
+                        .upload(dosyaYolu, file, { cacheControl: '3600', upsert: false });
+
+                    if (!upErr) {
+                        const { data: pubData } = _supabase.storage
+                            .from('is-gorselleri')
+                            .getPublicUrl(dosyaYolu);
+                        if (pubData && pubData.publicUrl) {
+                            return pubData.publicUrl;
+                        }
+                    }
+                } catch (e) {
+                    // Bucket yoksa veya yetki yoksa base64 yedeğine düş
+                }
+            }
+            return await dosyayiBase64Yap(file);
+        }
+
         async function isEkleKaydet() {
             const tarih = document.getElementById('yeniTarih').value;
             const isBasligi = document.getElementById('yeniIsBasligi').value.trim();
@@ -1376,8 +2196,8 @@
             if (resimInput.files && resimInput.files.length > 0) {
                 for (let file of resimInput.files) {
                     try {
-                        let base64 = await dosyayiBase64Yap(file);
-                        resimlerDizi.push(base64);
+                        const gorselLink = await gorseliKaydetVeLinkAl(file);
+                        resimlerDizi.push(gorselLink);
                     } catch(e) {}
                 }
             }
